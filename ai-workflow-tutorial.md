@@ -13,7 +13,8 @@
 | Layer | Tool | Cost |
 |-------|------|------|
 | Brief / PRD | Notion (AI included) | Free |
-| UI Design | Figma | Free |
+| UI Design (AI) | UXMagic (generates into Figma) | Free (30 credits) |
+| UI Design (handoff) | Figma | Free |
 | Planning | Linear | Free (solo) |
 | Pre-build planning | CodeRabbit Issue Planner | Free (trial) |
 | Development | Claude Code | ~£16/mo (Claude Pro) |
@@ -24,7 +25,7 @@
 
 ## Prerequisites
 
-- Accounts created for: Notion, Figma, Linear, GitHub, CodeRabbit, Vercel
+- Accounts created for: Notion, UXMagic, Figma, Linear, GitHub, CodeRabbit, Vercel
 - Claude Code installed: `npm install -g @anthropic-ai/claude-code`
 - Node.js 18+ and Python 3.11+ installed locally
 - A free CoinGecko API key (register at coingecko.com — no credit card)
@@ -38,6 +39,9 @@
 ### What to do
 
 1. Create a new Notion page titled `Crypto Dashboard — PRD`
+
+![Add page](images/notion-add-page.png)
+
 2. Write the following brief in plain English in the page body:
 
 ```
@@ -48,7 +52,7 @@ The backend proxies the CoinGecko API and streams updates to the frontend
 via WebSockets. No user accounts. No database. Keep it simple.
 ```
 
-3. Highlight the text, click **Ask AI**, and give it this instruction:
+3. Click the dots in the top-right of the text, click **Ask AI**, and give it this instruction:
 
 ```
 Expand this into a short PRD. Include: Problem, Goal, Scope (in and out),
@@ -56,20 +60,49 @@ Key screens, and Technical approach. Keep it under one page.
 Be explicit about what is OUT of scope.
 ```
 
-4. Review the output. Tighten the **Out of Scope** section yourself — this is the one thing AI tends to leave vague, and it matters.
+4. Review the output.
 
-> **Why this matters:** The PRD becomes the source of truth that feeds every downstream tool — Linear tickets, Claude Code context, and CodeRabbit's Issue Planner. A loose brief produces loose tickets and loose code.
+ It gave me a **Technical approach** section. I've changed it to **Technical constraints** to give Claude the flexibility to make decisions.
+
+```
+Technical constraints
+- Frontend: React SPA with TypeScript
+- Backend: Python FastAPI
+- Real-time: WebSockets
+- No database — all state in-memory
+- CORS locked to frontend origin
+- CoinGecko free tier (rate limits apply — backend must handle this)
+```
+
+ It generated a list of coins in scope. I chose coins where the values change frequently: `BTC, ETH, SOL, AVAX`
+
+ > **Why this matters:** The PRD becomes the source of truth that feeds every downstream tool — Linear tickets, Claude Code context, and CodeRabbit's Issue Planner. A loose brief produces loose tickets and loose code.
 
 ---
 
-## Stage 2 — UI Design (Figma)
+## Stage 2 — UI Design (UXMagic + Figma)
 
 **Goal:** Produce a single dashboard screen that becomes the source of truth for the React components.
 
+> **Why UXMagic and not Figma's own AI?** Figma's built-in AI generator (First Draft / Make) sits behind a paid Figma plan — the free tier doesn't include it. We looked at standalone generators like Banani too, but almost all of them paywall the *export to Figma* (~$12/mo) — which is the one thing we actually need, because the rest of the workflow depends on Figma's Dev Mode specs and the Figma MCP server that Claude Code reads in Stage 5. **UXMagic is the exception:** it runs as a Figma plugin and generates the design *directly into your Figma file as editable layers*, for free. There's no separate export step to get paywalled — the AI output lands in Figma natively. One free tool gives us both the AI design step and the editable handoff.
+>
+> **Heads up on credits:** UXMagic's free tier is **30 one-time credits** (no monthly reset, no card required). Each generation/refinement spends credits, so get your prompt right up front and refine sparingly — you have plenty for one screen, but don't burn them on trial-and-error.
+
 ### What to do
 
-1. Open Figma and create a new design file: `Crypto Dashboard`
-2. Use **First Draft** (Figma's AI layout generator). Click the AI icon and enter:
+**Part A — Generate the design with UXMagic, inside Figma**
+
+1. In Figma, click **Design** to create a new design file and name it `Crypto Dashboard`.
+
+![New design file](images/figma-design.png)
+
+2. Add the **UXMagic AI UI Generator** plugin from Figma's Community. Open the main menu → **Plugins** → **Manage plugins...**, then search "UXMagic".
+
+![Manage plugins](images/figma-manage-plugins.png)
+
+ Click **Save** to add it to your plugins. Then launch it from the main menu → **Plugins** → **UXMagic**. Sign in / connect your UXMagic account when prompted — this is where the 30 free credits live.
+
+3. In the UXMagic prompt box, enter:
 
 ```
 A dark-themed cryptocurrency dashboard. Left sidebar with a list of coins
@@ -78,19 +111,35 @@ coin's price chart (line chart, last 24 hours). Top bar showing last updated
 timestamp. Clean, minimal, data-focused. Use a dark navy background.
 ```
 
-3. Review what First Draft generates — it won't be perfect, but it gives you a solid skeleton. Adjust spacing and layout using **Auto Layout** to make it responsive.
+4. Generate. UXMagic builds the screen straight onto your Figma canvas as editable layers — frames, text, and components, with Auto Layout already applied.
 
-4. Define your design tokens (colours, type scale) as **Figma Variables**. At minimum:
+5. Review what it produced — it won't be perfect, but it gives you a solid skeleton. Expect it to **over-deliver**: AI generators tend to add plausible-looking extras (order books, trade feeds, a dozen coins) that aren't in our PRD and aren't backed by our CoinGecko proxy. That's normal — the AI optimises for a convincing dashboard, not for your scope.
+
+**Part B — Refine to scope (still AI)**
+
+6. Bring the design back in scope with a follow-up prompt — in plain language, no manual layer-pushing. For example:
+
+```
+Remove any order book or recent-trades panels. Show only these four coins
+in the sidebar: BTC, ETH, SOL, AVAX. Make the 24h change green for positive
+and red for negative. The chart should cover the last 24 hours.
+```
+
+ The design that goes to Claude Code should describe only what you're actually building — nothing more. (If a small tweak is faster to do by hand in Figma than to spend a credit on, just do it directly; the layers are fully editable.)
+
+**Part C — Prepare for handoff in Figma**
+
+7. Define your design tokens (colours, type scale) as **Figma Variables**. At minimum:
    - `color/background/primary` — dark navy
    - `color/text/primary` — white
    - `color/accent` — green for positive price movement, red for negative
    - `typography/body` and `typography/label`
 
-5. Switch to **Dev Mode** (top right). Verify that every component has clean, accurate specs. This is what Claude Code will read.
+8. Switch to **Dev Mode** (top right). Verify that every component has clean, accurate specs. This is what Claude Code will read.
 
-6. Install the **Figma MCP server** from Figma's plugin marketplace. This gives Claude Code direct read access to your design file.
+9. Install the **Figma MCP server** from Figma's plugin marketplace. This gives Claude Code direct read access to your design file.
 
-> **Key Figma feature:** Dev Mode + Figma MCP means Claude Code reads your component specs directly. You are not copy-pasting anything. The design system is the handoff.
+> **Key Figma feature:** Dev Mode + Figma MCP means Claude Code reads your component specs directly. You are not copy-pasting anything into Claude. The design system is the handoff — and because UXMagic generated straight into Figma, there was never a separate export to pay for.
 
 ---
 
@@ -342,7 +391,7 @@ You now have a live URL. Prices are updating in real time.
 | Stage | Time (approx) | AI doing the work | You doing the work |
 |-------|--------------|-------------------|-------------------|
 | Brief → PRD | 10 mins | Notion AI structures it | You define scope |
-| UI Design | 20 mins | Figma First Draft generates layout | You refine and set tokens |
+| UI Design | 20 mins | UXMagic generates layout straight into Figma | You steer scope, set tokens in Figma |
 | Tickets | 10 mins | Linear AI writes them | You review and approve |
 | Coding Plan | 5 mins | CodeRabbit Issue Planner | You verify intent |
 | Backend build | 20 mins | Claude Code implements it | You review the shape |
